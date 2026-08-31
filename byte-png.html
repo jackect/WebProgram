@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLATE / 字节 ⇄ 像素</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EDEDE7; --sunk:#E2E2DA; --ink:#121212; --ink-2:#4C4C47; --ink-3:#8B8B83;
+  --line:#121212; --hair:#C9C9BF; --accent:#1F2AFF; --on-accent:#FFFFFF; --alert:#C42714;
+  --ch-r:#E23A2E; --ch-g:#00874C; --ch-b:#1F2AFF;
+  --lift:0 -8px 24px rgba(18,18,18,.10);
+  --disp:'Space Grotesk',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  --bar:56px;
+}
+html[data-theme=dark]{
+  --paper:#0E0E10; --sunk:#16161A; --ink:#EDEDE7; --ink-2:#A5A59D; --ink-3:#6C6C66;
+  --line:#34343C; --hair:#26262C; --accent:#7A87FF; --on-accent:#0B0B14; --alert:#FF6A55;
+  --ch-r:#FF6A5E; --ch-g:#3FD08C; --ch-b:#7A87FF;
+  --lift:0 -8px 24px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box}
+body{margin:0;padding:0 0 var(--bar);background:var(--paper);color:var(--ink);
+  font:400 14px/1.65 var(--mono);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+::selection{background:var(--accent);color:var(--on-accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{margin:0;font-family:var(--disp);letter-spacing:-.03em;text-transform:uppercase}
+.wrap{max-width:1420px;margin:0 auto;padding:0 26px}
+
+/* masthead */
+.mast{border-bottom:2px solid var(--line)}
+.mast .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end;padding-top:38px;padding-bottom:30px}
+.tt{font-weight:700;font-size:clamp(2.3rem,7vw,5.6rem);line-height:.86}
+.tt .sw{color:var(--accent)}
+.lede{margin:16px 0 0;max-width:44ch;color:var(--ink-2);font-size:13.5px}
+.lede b{color:var(--ink);font-weight:500}
+.gauge{display:grid;gap:6px;justify-items:end;font-size:11.5px;letter-spacing:.06em;color:var(--ink-3);white-space:nowrap}
+.gauge b{color:var(--ink);font-weight:500}
+.chips{display:flex;gap:10px;margin-top:4px}
+.chip{display:flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.1em}
+.chip i{width:9px;height:9px;display:block}
+.c-r{background:var(--ch-r)}.c-g{background:var(--ch-g)}.c-b{background:var(--ch-b)}
+.theme{margin-top:8px;border:2px solid var(--line);background:transparent;color:var(--ink);
+  font:500 11px/1 var(--mono);letter-spacing:.14em;padding:8px 12px;cursor:pointer}
+.theme:hover{background:var(--ink);color:var(--paper)}
+/* deck: two rails */
+.deck{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.rail{padding:34px 0 46px;min-width:0}
+.rail+.rail{border-left:2px solid var(--line)}
+.rail-in{padding:0 26px}
+.hd{display:flex;align-items:baseline;gap:14px;margin-bottom:22px}
+.hd h2{font-size:clamp(1.3rem,2.4vw,2rem);line-height:1}
+.hd .no{font:700 11px/1 var(--mono);letter-spacing:.2em;color:var(--accent);padding-top:4px}
+.hd .arrow{margin-left:auto;font-size:11px;letter-spacing:.1em;color:var(--ink-3)}
+
+/* fields */
+.fld{margin:0 0 18px}
+.lbl{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);margin-bottom:7px}
+textarea{width:100%;min-height:170px;resize:vertical;background:var(--sunk);color:var(--ink);
+  border:2px solid var(--line);padding:12px;font:400 13px/1.6 var(--mono)}
+textarea::placeholder{color:var(--ink-3)}
+textarea:read-only{background:transparent}
+
+/* drop zone (doubles as file input) */
+.drop{position:relative;display:block;border:2px dashed var(--hair);background:var(--sunk);
+  padding:20px;cursor:pointer;transition:border-color .18s,background .18s}
+.drop:hover,.drop.hot{border-color:var(--accent);border-style:solid;background:var(--paper)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop .dn{font-size:12.5px;color:var(--ink);word-break:break-all}
+.drop .dm{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
+
+/* toggle switch row */
+.sw-row{display:flex;align-items:center;gap:12px;border-top:1px solid var(--hair);
+  border-bottom:1px solid var(--hair);padding:11px 0;margin:0 0 18px;cursor:pointer;user-select:none}
+.sw-row input{position:absolute;opacity:0;pointer-events:none}
+.sw-box{flex:0 0 auto;width:40px;height:20px;border:2px solid var(--line);position:relative}
+.sw-box::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:12px;background:var(--ink);
+  transition:transform .16s cubic-bezier(.16,1,.3,1)}
+.sw-row input:checked+.sw-box{border-color:var(--accent)}
+.sw-row input:checked+.sw-box::after{background:var(--accent);transform:translateX(18px)}
+.sw-row input:focus-visible+.sw-box{outline:2px solid var(--accent);outline-offset:2px}
+.sw-txt{font-size:12px}
+.sw-txt em{display:block;font-style:normal;font-size:11px;color:var(--ink-3)}
+
+/* buttons */
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}
+.btn{border:2px solid var(--line);background:transparent;color:var(--ink);font:500 12px/1 var(--mono);
+  letter-spacing:.1em;text-transform:uppercase;padding:13px 18px;cursor:pointer;text-decoration:none;
+  display:inline-flex;align-items:center;gap:8px;transition:transform .1s,background .16s,color .16s}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:active{transform:translateY(1px)}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn-p:hover{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.btn[disabled]{opacity:.38;pointer-events:none}
+/* plate: image + readout */
+.plate{margin:22px 0 0;border:2px solid var(--line);background:var(--sunk)}
+.plate-img{display:flex;align-items:center;justify-content:center;min-height:150px;
+  background-image:linear-gradient(45deg,var(--hair) 25%,transparent 25%,transparent 75%,var(--hair) 75%),
+    linear-gradient(45deg,var(--hair) 25%,transparent 25%,transparent 75%,var(--hair) 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px}
+.plate-img img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.plate-img .ph{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);padding:16px}
+.readout{border-top:2px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cell{padding:11px 13px;min-width:0}
+.cell+.cell{border-left:1px solid var(--hair)}
+.readout .cell:nth-child(n+3){border-top:1px solid var(--hair)}
+.cell k{display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+.cell v{display:block;font:700 15px/1.3 var(--mono);margin-top:3px;word-break:break-all}
+
+/* progress bar under button row */
+.bar{height:3px;background:var(--hair);overflow:hidden;margin:14px 0 0}
+.bar i{display:block;height:100%;width:40%;background:var(--accent);
+  animation:slide 1.05s cubic-bezier(.5,0,.5,1) infinite}
+@keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
+
+/* status bar: a surface in the current theme, state shown on the top edge */
+.hud{position:fixed;left:0;right:0;bottom:0;z-index:40;min-height:var(--bar);
+  background:var(--sunk);color:var(--ink);border-top:2px solid var(--line);
+  box-shadow:var(--lift);
+  display:flex;align-items:center;gap:16px;padding:9px 26px;font-size:12px;
+  transform:translateY(0);opacity:1;
+  transition:transform .26s cubic-bezier(.16,1,.3,1),opacity .26s linear}
+.hud.gone{transform:translateY(110%);opacity:0;pointer-events:none}
+.hud .dotbox{flex:0 0 auto;width:10px;height:10px;background:var(--ink-3)}
+.hud.busy{border-top-color:var(--ch-b)}
+.hud.busy .dotbox{background:var(--ch-b);animation:pulse .8s ease-in-out infinite}
+.hud.ok{border-top-color:var(--ch-g)}
+.hud.ok .dotbox{background:var(--ch-g)}
+.hud.err{border-top-color:var(--alert)}
+.hud.err .dotbox{background:var(--alert)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.hud-msg{flex:1 1 auto;min-width:0;white-space:pre-wrap;word-break:break-word;max-height:38px;overflow:auto;color:var(--ink)}
+.hud-t{flex:0 0 auto;font-size:11px;letter-spacing:.1em;color:var(--ink-3)}
+.hud-x{flex:0 0 auto;border:2px solid var(--hair);background:transparent;color:var(--ink-2);
+  font:500 11px/1 var(--mono);letter-spacing:.1em;padding:7px 10px;cursor:pointer}
+.hud-x:hover{border-color:var(--line);background:var(--ink);color:var(--paper)}
+
+/* scrollbars follow the theme */
+html{scrollbar-color:var(--ink-3) var(--sunk);scrollbar-width:thin}
+*::-webkit-scrollbar{width:12px;height:12px}
+*::-webkit-scrollbar-track{background:var(--sunk)}
+*::-webkit-scrollbar-thumb{background:var(--ink-3);border:3px solid var(--sunk)}
+*::-webkit-scrollbar-thumb:hover{background:var(--ink-2)}
+*::-webkit-scrollbar-corner{background:var(--sunk)}
+
+/* character counter on the text field */
+.lbl-row{display:flex;align-items:baseline;gap:12px}
+.lbl-row .lbl{margin-bottom:7px}
+.count{margin-left:auto;font-size:11px;letter-spacing:.06em;color:var(--ink-3);white-space:nowrap}
+.count b{color:var(--ink-2);font-weight:500}
+.count.near b{color:var(--accent)}
+.count.full b{color:var(--alert)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+}
+@media (max-width:900px){
+  .deck{grid-template-columns:minmax(0,1fr)}
+  .rail+.rail{border-left:0;border-top:2px solid var(--line)}
+  .mast .wrap{grid-template-columns:minmax(0,1fr);align-items:start}
+  .gauge{justify-items:start}
+  .readout{grid-template-columns:minmax(0,1fr)}
+  .cell+.cell{border-left:0;border-top:1px solid var(--hair)}
+}
+</style>
+</head>
+<body>
+
+<header class="mast">
+  <div class="wrap">
+    <div>
+      <h1 class="tt">字节 <span class="sw">⇄</span> 像素</h1>
+      <p class="lede">任意 <b>Uint8Array</b> 写进 PNG 的 RGB 通道，无损取回。编解码全在 <b>Web Worker</b> 里跑，主线程不卡。</p>
+    </div>
+    <div class="gauge">
+      <span>单张上限 <b>16,581,375</b> bytes</span>
+      <span>每像素承载 <b>3</b> bytes · Alpha 恒为 255</span>
+      <div class="chips"><span class="chip"><i class="c-r"></i>R</span><span class="chip"><i class="c-g"></i>G</span><span class="chip"><i class="c-b"></i>B</span></div>
+      <button class="theme" id="themeBtn" type="button">切换主题</button>
+    </div>
+  </div>
+</header>
+
+<main class="deck">
+
+  <!-- ENCODE -->
+  <section class="rail"><div class="rail-in">
+    <div class="hd"><span class="no">01</span><h2>写入</h2><span class="arrow">数据 → PNG</span></div>
+
+    <div class="fld">
+      <div class="lbl-row">
+        <label class="lbl" for="text">文本输入（UTF-8）</label>
+        <span class="count" id="count"><b>0</b> / 8,000,000 字符</span>
+      </div>
+      <textarea id="text" maxlength="8000000" placeholder="在这里输入要藏进图片的文本…"></textarea>
+    </div>
+
+    <label class="sw-row" for="compress">
+      <input id="compress" type="checkbox"><span class="sw-box"></span>
+      <span class="sw-txt">LZString 压缩<em>长文本能显著缩小图片尺寸</em></span>
+    </label>
+
+    <div class="fld">
+      <span class="lbl">或者选一个文件</span>
+      <label class="drop" id="fileDrop">
+        <input id="file" type="file">
+        <span class="dn" id="fileName">拖放文件到此处，或点击选择</span>
+        <span class="dm" id="fileMeta">任意二进制，按原样写入</span>
+      </label>
+    </div>
+
+    <div class="acts">
+      <button class="btn btn-p" id="textBtn" type="button">文本转 PNG</button>
+      <button class="btn" id="fileBtn" type="button">文件转 PNG</button>
+      <a class="btn" id="download" hidden>下载 PNG</a>
+    </div>
+    <div class="bar" id="barEnc" hidden><i></i></div>
+
+    <div class="plate">
+      <div class="plate-img"><span class="ph" id="phEnc">尚无输出</span><img id="previewEnc" alt="编码生成的 PNG 预览" hidden></div>
+      <div class="readout">
+        <div class="cell"><k>原始数据</k><v id="oBytes">·</v></div>
+        <div class="cell"><k>图片尺寸</k><v id="oSide">·</v></div>
+        <div class="cell"><k>可用容量</k><v id="oCap">·</v></div>
+        <div class="cell"><k>PNG 大小</k><v id="oPng">·</v></div>
+      </div>
+    </div>
+  </div></section>
+
+  <!-- DECODE -->
+  <section class="rail"><div class="rail-in">
+    <div class="hd"><span class="no">02</span><h2>读出</h2><span class="arrow">PNG → 数据</span></div>
+
+    <div class="fld">
+      <span class="lbl">载入图片</span>
+      <label class="drop" id="imgDrop">
+        <input id="imageFile" type="file" accept="image/png,image/*">
+        <span class="dn" id="imgName">拖放 PNG 到此处，或点击选择</span>
+        <span class="dm" id="imgMeta">须为无损 PNG，JPEG 会破坏数据</span>
+      </label>
+    </div>
+
+    <div class="plate">
+      <div class="plate-img"><span class="ph" id="phDec">尚无图片</span><img id="previewDec" alt="待解码的图片预览" hidden></div>
+      <div class="readout">
+        <div class="cell"><k>图片尺寸</k><v id="dSize">·</v></div>
+        <div class="cell"><k>取出字节</k><v id="dBytes">·</v></div>
+      </div>
+    </div>
+
+    <label class="sw-row" for="decompress" style="margin-top:18px">
+      <input id="decompress" type="checkbox"><span class="sw-box"></span>
+      <span class="sw-txt">LZString 解压<em>写入时压过就要在这里勾上</em></span>
+    </label>
+
+    <div class="acts">
+      <button class="btn btn-p" id="imageFileBtn" type="button">解码所选图片</button>
+      <button class="btn" id="decodeEncodedBtn" type="button">回读左侧输出</button>
+      <a class="btn" id="downloadBin" hidden>下载二进制</a>
+    </div>
+    <div class="bar" id="barDec" hidden><i></i></div>
+
+    <div class="fld" style="margin-top:20px">
+      <label class="lbl" for="decodedText">文本结果</label>
+      <textarea id="decodedText" readonly placeholder="解码出的文本会出现在这里"></textarea>
+    </div>
+  </div></section>
+
+</main>
+
+<div class="hud gone" id="hud" role="status" aria-live="polite">
+  <span class="dotbox" aria-hidden="true"></span>
+  <span class="hud-msg" id="hudMsg"></span>
+  <span class="hud-t" id="hudT"></span>
+  <button class="hud-x" id="hudX" type="button" aria-label="关闭状态提示">关闭</button>
+</div>
+
+<script>
+var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){if(null==o)return i.decompress(o);for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}();"function"==typeof define&&define.amd?define(function(){return LZString}):"undefined"!=typeof module&&null!=module?module.exports=LZString:"undefined"!=typeof angular&&null!=angular&&angular.module("LZString",[]).factory("LZString",function(){return LZString});
+</script>
+<script>
+/* ===== Worker：核心编解码逻辑 ===== */
+const workerSource=`
+self.onmessage=async({data})=>{try{
+ if(data.type==='encode'){
+  const input=new Uint8Array(data.buffer), MAX=255**3;
+  if(input.length>MAX)throw Error('数据过大，最大支持 '+MAX.toLocaleString()+' bytes');
+  const side=Math.ceil(Math.sqrt(Math.ceil(input.length/3)+1)), pixels=side*side;
+  if(pixels-1<Math.ceil(input.length/3))throw Error('尺寸计算错误');
+  const rgba=new Uint8ClampedArray(pixels*4);rgba.fill(255);
+  const last=(pixels-1)*4,len=input.length;
+  for(let d=0,s=0;len&&d<last;d++){if((d&3)===3)continue;rgba[d]=input[s++];if(s===len)s=0;}
+  rgba[last]=(len>>>16)&255;rgba[last+1]=(len>>>8)&255;rgba[last+2]=len&255;
+  const c=new OffscreenCanvas(side,side),x=c.getContext('2d');x.putImageData(new ImageData(rgba,side,side),0,0);
+  const blob=await c.convertToBlob({type:'image/png'});self.postMessage({ok:true,blob,bytes:len,side});
+ }else if(data.type==='decode'){
+  const b=await createImageBitmap(data.blob);
+  const w=b.width,h=b.height,c=new OffscreenCanvas(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);b.close();
+  const a=x.getImageData(0,0,w,h).data,pixels=w*h,last=(pixels-1)*4;
+  const len=a[last]*65536+a[last+1]*256+a[last+2],max=(pixels-1)*3;
+  if(len>max)throw Error('数据长度非法: '+len+'，当前图片最多保存 '+max+' bytes');
+  const out=new Uint8Array(len);let s=0,d=0;
+  for(let p=0;p<pixels-1&&d<len;p++){const q=p*4;out[d++]=a[q];if(d<len)out[d++]=a[q+1];if(d<len)out[d++]=a[q+2];}
+  self.postMessage({ok:true,buffer:out.buffer,bytes:len,width:w,height:h},[out.buffer]);
+ }
+}catch(e){self.postMessage({ok:false,error:String(e&&e.stack||e)})}};
+`;
+const worker=new Worker(URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}))),$=id=>document.getElementById(id);
+let pngUrl=null,decUrl=null,binUrl=null,encodedBlob=null,decodedBuffer=null,job=null,t0=0;
+const kb=n=>n.toLocaleString()+' B';
+
+/* ---- 主题 ---- */
+const root=document.documentElement;
+const setTheme=t=>{root.dataset.theme=t;try{localStorage.setItem('plate-theme',t)}catch{}};
+let saved=null;try{saved=localStorage.getItem('plate-theme')}catch{}
+setTheme(saved||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
+$('themeBtn').onclick=()=>setTheme(root.dataset.theme==='dark'?'light':'dark');
+
+/* ---- 状态栏 ---- */
+/* ---- 状态栏：busy 常驻，ok/err 定时收起 ---- */
+const HIDE={ok:3200,err:7000,'':4000};
+let hideTimer=null;
+function hideHud(){clearTimeout(hideTimer);hideTimer=null;$('hud').classList.add('gone')}
+function status(msg,kind){
+  const h=$('hud');
+  clearTimeout(hideTimer);hideTimer=null;
+  h.className='hud'+(kind?' '+kind:'');
+  $('hudMsg').textContent=msg;
+  $('hudT').textContent=kind==='ok'&&t0?((performance.now()-t0)|0)+' ms':'';
+  if(kind!=='busy')hideTimer=setTimeout(hideHud,HIDE[kind||'']);
+}
+$('hudX').onclick=hideHud;
+/* 悬停时不自动收起，读长错误信息不会被打断 */
+$('hud').addEventListener('mouseenter',()=>{if(hideTimer){clearTimeout(hideTimer);hideTimer=null;$('hud').dataset.held='1'}});
+$('hud').addEventListener('mouseleave',()=>{if($('hud').dataset.held){delete $('hud').dataset.held;
+  const k=$('hud').classList.contains('err')?'err':$('hud').classList.contains('ok')?'ok':'';
+  hideTimer=setTimeout(hideHud,HIDE[k])}});
+function busy(which,msg){job=which;$(which==='enc'?'barEnc':'barDec').hidden=false;t0=performance.now();status(msg,'busy')}
+function idle(){if(job)$(job==='enc'?'barEnc':'barDec').hidden=true;job=null}
+
+/* ---- 预览 ---- */
+function showPreview(id,ph,url){const img=$(id);img.onerror=()=>{img.removeAttribute('src');img.hidden=true;$(ph).hidden=false;
+    status('图片无法显示：数据不是有效图片。','err')};img.src=url;img.hidden=false;$(ph).hidden=true}
+
+/* ---- 核心调用 ---- */
+function encode(buffer){$('download').hidden=true;busy('enc','正在写入 PNG…');worker.postMessage({type:'encode',buffer},[buffer])}
+function decodeBlob(blob){busy('dec','正在读出数据…');if(decUrl)URL.revokeObjectURL(decUrl);
+  decUrl=URL.createObjectURL(blob);showPreview('previewDec','phDec',decUrl);worker.postMessage({type:'decode',blob})}
+
+worker.onmessage=({data:d})=>{
+ if(!d.ok){idle();return status('操作失败：\n'+d.error,'err')}
+ if(d.blob){
+  encodedBlob=d.blob;if(pngUrl)URL.revokeObjectURL(pngUrl);pngUrl=URL.createObjectURL(d.blob);
+  const a=$('download');a.href=pngUrl;a.download='rgb-'+d.side+'x'+d.side+'.png';a.hidden=false;
+  showPreview('previewEnc','phEnc',pngUrl);
+  $('oBytes').textContent=kb(d.bytes);
+  $('oSide').textContent=d.side+' × '+d.side;
+  $('oCap').textContent=kb((d.side*d.side-1)*3);
+  $('oPng').textContent=kb(d.blob.size);
+  idle();return status('写入完成。可下载 PNG，或直接回读校验。','ok');
+ }
+ decodedBuffer=d.buffer;const bytes=new Uint8Array(d.buffer);
+ let text;
+ if($('decompress').checked){
+  const s=LZString.decompressFromUint8Array(bytes);text=s==null?'LZString 解压失败，数据可能不是压缩数据。':s;
+ }else try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{text='不是有效的 UTF-8 文本，请使用“下载二进制”。'}
+ $('decodedText').value=text;
+ $('dSize').textContent=d.width+' × '+d.height;
+ $('dBytes').textContent=kb(d.bytes);
+ if(binUrl)URL.revokeObjectURL(binUrl);
+ binUrl=URL.createObjectURL(new Blob([d.buffer],{type:'application/octet-stream'}));
+ const a=$('downloadBin');a.href=binUrl;a.download='decoded.bin';a.hidden=false;
+ idle();status('读出完成。','ok');
+};
+
+/* ---- 交互 ---- */
+$('textBtn').onclick=()=>{const t=$('text').value;
+ if(!t)return status('文本框是空的，先写点东西。','err');
+ if(!$('compress').checked)return encode(new TextEncoder().encode(t).buffer);
+ const u=LZString.compressToUint8Array(t);
+ encode(u.buffer.byteLength===u.length?u.buffer:u.slice().buffer)};
+$('fileBtn').onclick=async()=>{const f=$('file').files[0];if(!f)return status('还没有选择文件。','err');encode(await f.arrayBuffer())};
+$('imageFileBtn').onclick=()=>{const f=$('imageFile').files[0];if(!f)return status('还没有选择图片。','err');decodeBlob(f)};
+$('decodeEncodedBtn').onclick=()=>{if(!encodedBlob)return status('左侧还没有输出可以回读。','err');decodeBlob(encodedBlob)};
+
+/* 文件名回显 + 拖放 */
+function wireDrop(dropId,inputId,nameId,metaId,tip){
+  const drop=$(dropId),input=$(inputId);
+  const paint=()=>{const f=input.files[0];
+    $(nameId).textContent=f?f.name:tip.name;$(metaId).textContent=f?kb(f.size)+(f.type?' · '+f.type:''):tip.meta};
+  input.addEventListener('change',paint);
+  ['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('hot')}));
+  ['dragleave','drop'].forEach(e=>drop.addEventListener(e,()=>drop.classList.remove('hot')));
+  drop.addEventListener('drop',ev=>{ev.preventDefault();const f=ev.dataTransfer.files;
+    if(!f||!f.length)return;const dt=new DataTransfer();dt.items.add(f[0]);input.files=dt.files;paint()});
+}
+wireDrop('fileDrop','file','fileName','fileMeta',{name:'拖放文件到此处，或点击选择',meta:'任意二进制，按原样写入'});
+wireDrop('imgDrop','imageFile','imgName','imgMeta',{name:'拖放 PNG 到此处，或点击选择',meta:'须为无损 PNG，JPEG 会破坏数据'});
+
+/* 字数计数：maxlength 已经硬截断，这里只负责回显与预警 */
+const TEXT_MAX=8000000,textEl=$('text'),countEl=$('count');
+function paintCount(){
+  const n=textEl.value.length,r=n/TEXT_MAX;
+  countEl.innerHTML='<b>'+n.toLocaleString()+'</b> / '+TEXT_MAX.toLocaleString()+' 字符';
+  countEl.className='count'+(n>=TEXT_MAX?' full':r>=.9?' near':'');
+  if(n>=TEXT_MAX)status('已达 '+TEXT_MAX.toLocaleString()+' 字符上限，多余输入被截断。要装更多请改用「文件转 PNG」。','err');
+}
+textEl.addEventListener('input',paintCount);
+paintCount();
+
+addEventListener('beforeunload',()=>{worker.terminate();
+  if(pngUrl)URL.revokeObjectURL(pngUrl);if(decUrl)URL.revokeObjectURL(decUrl);if(binUrl)URL.revokeObjectURL(binUrl)});
+</script>
+</body>
+</html>

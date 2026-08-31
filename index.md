@@ -24,3 +24,4 @@ var _hmt = _hmt || [];
 - [抖音表情包](emoji/emoji.html)
 - [抖音表情包(旧版)](emoji/emoji-old.html)
 - [SBTI测试](sbti-test)
+- [byte-png](byte-png.html)
