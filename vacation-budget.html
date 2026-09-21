@@ -511,26 +511,74 @@ function calcSettle(t){
 }
 
 /* ================= 浮层 ================= */
+/* ---- 手势后退：把弹层/子页面接入浏览器历史（仅用一个“守卫”历史项） ---- */
+const layers=[];                 // 当前打开的层：page / mask / menu，按打开顺序
+let armed=false,cleaning=false,deferArm=false,cleanTimer=null,cleanSafety=null;
+let menuLayer=null,maskLayer=null;
+try{history.replaceState({g:false},'')}catch(e){}
+function arm(){
+  if(armed)return;
+  if(cleaning){deferArm=true;return}
+  try{history.pushState({g:true},'');armed=true}catch(e){}
+}
+function addLayer(l){layers.push(l);arm()}
+function dropLayer(l){
+  const i=layers.lastIndexOf(l);
+  if(i>=0)layers.splice(i,1);
+  if(!layers.length)scheduleCleanup();
+}
+/* 层被代码关闭后，如果守卫历史项还在，就悄悄退掉它，避免用户在首页要多按一次后退 */
+function scheduleCleanup(){
+  clearTimeout(cleanTimer);
+  cleanTimer=setTimeout(()=>{
+    if(layers.length||!armed||cleaning)return;
+    cleaning=true;
+    cleanSafety=setTimeout(finishClean,700);
+    try{history.back()}catch(e){finishClean()}
+  },60);
+}
+function finishClean(){
+  clearTimeout(cleanSafety);
+  cleaning=false;armed=false;
+  if(deferArm){deferArm=false;if(layers.length)arm()}
+}
+function dismissTop(){const t=layers[layers.length-1];if(t)t.back()}
+window.addEventListener('popstate',e=>{
+  const g=!!(e.state&&e.state.g);
+  if(cleaning){finishClean();return}
+  if(g){armed=true;if(!layers.length)scheduleCleanup();return}   // 前进回到守卫项
+  if(!armed)return;
+  armed=false;                                                    // 用户按了后退：守卫已被消耗
+  dismissTop();
+  if(layers.length&&!armed)arm();                                 // 还有层没关，重新布防
+});
+
 let toastTimer;
 function toast(msg){
   const el=$('#toast');el.textContent=msg;el.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),1800);
 }
-function showMask(html,cls){
+function showMask(html,cls,cancel){
   const o=$('#overlay');
+  if(maskLayer){const old=maskLayer;maskLayer=null;dropLayer(old)}
   o.innerHTML=`<div class="mask ${cls||''}">${html}</div>`;
   const m=o.firstChild;
   requestAnimationFrame(()=>requestAnimationFrame(()=>m.classList.add('show')));
+  maskLayer={type:'mask',back:cancel||closeMask};
+  addLayer(maskLayer);
   return m;
 }
 function closeMask(){
-  const m=$('#overlay .mask');if(!m)return;
-  m.classList.remove('show');
-  setTimeout(()=>{if(m.parentNode)m.remove()},220);
+  const m=$('#overlay .mask');
+  if(m){
+    m.classList.remove('show');
+    setTimeout(()=>{if(m.parentNode)m.remove()},220);
+  }
+  if(maskLayer){const l=maskLayer;maskLayer=null;dropLayer(l)}
 }
 function confirmBox(o){
   return new Promise(res=>{
-    const m=showMask(`<div class="dialog" role="dialog" aria-modal="true"><div class="d-body"><div class="d-title">${esc(o.title)}</div>${o.text?`<div class="d-text">${esc(o.text)}</div>`:''}</div><div class="d-btns"><button data-r="0">取消</button><button class="ok${o.danger?' danger':''}" data-r="1">${esc(o.ok||'确定')}</button></div></div>`);
+    const m=showMask(`<div class="dialog" role="dialog" aria-modal="true"><div class="d-body"><div class="d-title">${esc(o.title)}</div>${o.text?`<div class="d-text">${esc(o.text)}</div>`:''}</div><div class="d-btns"><button data-r="0">${esc(o.cancel||'取消')}</button><button class="ok${o.danger?' danger':''}" data-r="1">${esc(o.ok||'确定')}</button></div></div>`,'',()=>{closeMask();res(false)});
     m.addEventListener('click',ev=>{
       const b=ev.target.closest('[data-r]');
       if(b){closeMask();res(b.dataset.r==='1')}
@@ -556,9 +604,13 @@ function openMenu(){
   if(t)items.push(['add','记一笔',I.add]);
   items.push(['new','新建行程',I.bag]);
   if(t){items.push(['budgets','分类预算',I.pie]);items.push(['settle','AA 结算',I.swap])}
+  menuLayer={type:'menu',back:closeMenu};addLayer(menuLayer);
   layer.innerHTML=`<div class="menu-mask" data-act="menu-close"><div class="menu">${items.map(i=>`<button data-act="menu-go" data-go="${i[0]}">${i[2]}${i[1]}</button>`).join('')}</div></div>`;
 }
-function closeMenu(){$('#menu-layer').innerHTML=''}
+function closeMenu(){
+  $('#menu-layer').innerHTML='';
+  if(menuLayer){const l=menuLayer;menuLayer=null;dropLayer(l)}
+}
 function go(name){
   if(name==='add')openExpense();
   else if(name==='new')openTrip();
@@ -574,14 +626,24 @@ function push(p){
   el.innerHTML=`<header class="navbar"><div class="nav-left"><button class="nav-btn" data-act="pop" aria-label="返回">${I.back}</button></div><h1 class="nav-title">${esc(p.title)}</h1><div class="nav-right">${p.right||''}</div></header><main class="page-body">${p.body}</main>`;
   $('#pages').appendChild(el);
   stack.push(el);
+  el._layer={type:'page',back:()=>tryPop(el)};
+  addLayer(el._layer);
   requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('in')));
   if(p.mount)p.mount(el);
 }
 function pop(){
   const el=stack.pop();if(!el)return;
+  if(el._layer)dropLayer(el._layer);
   if(document.activeElement)document.activeElement.blur();
   el.classList.remove('in');
   setTimeout(()=>el.remove(),280);
+}
+/* 用户主动返回（← 按钮 / 手势 / Esc）：表单有未保存内容时先确认 */
+function tryPop(el){
+  const doPop=()=>{if(stack[stack.length-1]===el)pop()};
+  if(el._dirty&&el._dirty()){
+    confirmBox({title:'放弃编辑？',text:'已填写的内容将不会保存。',ok:'放弃',cancel:'继续编辑',danger:true}).then(ok=>{if(ok)doPop()});
+  }else doPop();
 }
 function bindMoney(inp){
   inp.addEventListener('input',()=>{
@@ -797,6 +859,8 @@ function openExpense(id){
     const drawPayer=()=>{const n=$('#f-payer',el);if(n)n.innerHTML=t.members.map(m=>`<button type="button" class="mchip${m===payer?' on':''}" data-payer="${esc(m)}">${esc(m)}</button>`).join('')};
     const drawSplit=()=>{const n=$('#f-split',el);if(n)n.innerHTML=t.members.map(m=>`<button type="button" class="mchip${split.includes(m)?' on':''}" data-split="${esc(m)}">${esc(m)}</button>`).join('')};
     drawCats();drawPayer();drawSplit();
+    const snap=()=>JSON.stringify([amt.value.trim(),date.value,note.value.trim(),cat,payer,split.slice().sort()]);
+    const init=snap();el._dirty=()=>snap()!==init;
     const save=()=>{
       const v=parseMoney(amt.value);
       if(!(v>0)){toast('请输入大于 0 的金额');amt.focus();return}
@@ -848,6 +912,8 @@ function openTrip(id){
     const drawCur=()=>{$('#t-cur',el).innerHTML=CURS.map(c=>`<button type="button" class="mchip${c[0]===cursym?' on':''}" data-cur="${esc(c[0])}">${esc(c[0])} ${c[1]}</button>`).join('');$('#t-pre',el).textContent=cursym};
     const drawMem=()=>{$('#t-mem',el).innerHTML=members.map(m=>`<span class="mchip static">${esc(m)}${members.length>1?`<button type="button" data-rm="${esc(m)}" aria-label="移除${esc(m)}">×</button>`:'&nbsp;'}</span>`).join('')};
     drawEmoji();drawCur();drawMem();
+    const snap=()=>JSON.stringify([$('#t-name',el).value.trim(),$('#t-dest',el).value.trim(),$('#t-start',el).value,$('#t-end',el).value,bud.value.trim(),emoji,cursym,members]);
+    const init=snap();el._dirty=()=>snap()!==init;
     const addMember=()=>{
       const inp=$('#t-newm',el),n=inp.value.trim();
       if(!n)return;
@@ -911,6 +977,8 @@ function openBudgets(){
       const p=$('#al-p',el);p.style.width=(b>0?Math.min(100,a/b*100):0)+'%';p.className=b>0&&a>b?'bad':'';
     };
     ins.forEach(i=>i.addEventListener('input',refresh));refresh();
+    const snap=()=>ins.map(i=>i.value.trim()).join('|');
+    const init=snap();el._dirty=()=>snap()!==init;
     const save=async()=>{
       if(t.budget>0&&sum()>t.budget+0.005){
         if(!await confirmBox({title:'分类预算超出总预算',text:'各分类预算之和已超过总预算，仍要保存吗？',ok:'仍然保存'}))return;
@@ -1012,7 +1080,7 @@ document.addEventListener('click',e=>{
     case 'menu':openMenu();break;
     case 'menu-close':closeMenu();break;
     case 'menu-go':closeMenu();go(el.dataset.go);break;
-    case 'pop':pop();break;
+    case 'pop':dismissTop();break;
     case 'add':openExpense();break;
     case 'edit-exp':openExpense(id);break;
     case 'new-trip':openTrip();break;
@@ -1036,9 +1104,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
-    if($('#overlay .mask'))closeMask();
-    else if($('#menu-layer').innerHTML)closeMenu();
-    else pop();
+    dismissTop();
   }else if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role="button"]')){
     e.preventDefault();e.target.click();
   }
