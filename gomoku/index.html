@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f2f2f2">
+  <title>十五道 · 五子棋</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="workspace">
+    <header class="page-header">
+      <h1>十五道 <span>五子棋</span></h1>
+      <span class="engine-badge" id="engine-badge">引擎加载中</span>
+    </header>
+
+    <div class="layout">
+      <section class="board-card" aria-label="棋盘">
+        <div class="board-heading">
+          <span id="turn-stone" class="stone black" aria-hidden="true"></span>
+          <strong id="status" role="status">正在加载 WASM 引擎…</strong>
+          <span id="move-count">第 0 手</span>
+        </div>
+        <div class="board-stage">
+          <canvas id="board" tabindex="0" aria-describedby="shortcuts" aria-label="15乘15五子棋棋盘，方向键移动，回车落子"></canvas>
+        </div>
+        <div class="board-footer">
+          <span>15 × 15 · 自由规则</span>
+          <div class="footer-toggles">
+            <label title="启用开局库：开局时直接查开局库，不占用思考时间；关闭后全部依靠搜索"><input type="checkbox" id="book" checked> 开局库</label>
+            <label><input type="checkbox" id="numbers" checked> 手数</label>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="对局工具">
+        <section class="panel controls-panel" aria-label="对局操作">
+          <div class="settings">
+            <fieldset class="side-picker">
+              <legend title="AI 执哪一色，人执另一色。聚焦棋盘后按 X 切换">AI 执子</legend>
+              <div class="side-options">
+                <label><input type="radio" name="side" value="1" checked><span>执黑</span></label>
+                <label><input type="radio" name="side" value="2"><span>执白</span></label>
+                <label><input type="radio" name="side" value="0"><span>无</span></label>
+              </div>
+            </fieldset>
+            <div class="time-field">
+              <label class="field-label" for="time">思考时间</label>
+              <select id="time">
+                <option value="100">0.1 秒</option>
+                <option value="2000" selected>2 秒</option>
+                <option value="5000">5 秒</option>
+                <option value="10000">10 秒</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="new-game" class="primary" aria-keyshortcuts="N" title="聚焦棋盘后按 N">新局</button>
+            <button id="undo" aria-keyshortcuts="Z" title="聚焦棋盘后按 Z">悔棋</button>
+            <button id="hint" aria-keyshortcuts="H" title="聚焦棋盘后按 H">提示</button>
+            <button id="ai-move">AI 落子</button>
+            <button id="stop" class="stop" aria-label="停止思考" disabled>停止</button>
+          </div>
+          <p class="small">绿色圆环为最佳点，提示不落子。</p>
+        </section>
+
+        <details class="panel record-panel">
+          <summary><span>棋谱</span><small>导入 / 导出</small></summary>
+          <div class="disclosure-body">
+            <textarea id="position" rows="3" spellcheck="false" aria-label="棋谱代码" placeholder="h8 i8 h9 …"></textarea>
+            <div class="record-actions">
+              <button id="import">导入局面</button>
+              <button id="export">复制棋谱</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="panel log-panel">
+          <summary><span>推演日志</span><small id="source">等待落子</small></summary>
+          <div class="disclosure-body">
+            <pre id="log" tabindex="0" aria-label="引擎日志">WASM 引擎初始化中…</pre>
+          </div>
+        </details>
+      </aside>
+    </div>
+
+    <footer class="page-footer"><span>本地 WASM · 棋谱不上传</span><span id="shortcuts">聚焦棋盘：N 新局 · Z 悔棋 · H 提示 · X 切换执子</span></footer>
+  </main>
+  <div role="region" aria-label="操作提示">
+    <div id="notice" class="toast" popover="manual" hidden>
+      <div class="toast-content">
+        <span id="notice-message"></span>
+        <button id="notice-close" aria-label="关闭提示" popovertarget="notice" popovertargetaction="hide">×</button>
+      </div>
+    </div>
+    <p id="notice-announcement" class="visually-hidden" role="status"></p>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
