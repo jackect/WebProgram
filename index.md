@@ -26,5 +26,5 @@ var _hmt = _hmt || [];
 - [SBTI测试](sbti-test)
 - [byte-png](byte-png.html)
 - [出行预算管理助手](vacation-budget.html)
-- [五子棋](gomoku)
+- [五子棋](gomoku.html)
 
